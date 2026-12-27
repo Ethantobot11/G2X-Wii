@@ -13,7 +13,7 @@ enum G2SaveStatus {
 class G2Save {
 	public var status(default, null):G2SaveStatus;
 	public var data:Dynamic = {};
-	private var savePath:String = "fs:/vol/external01/DELTASHIT/Saves/save.json";
+	private var savePath:String = "sd:/apps/DELTASHIT/Saves/save.json";
 
 	public function new(files:Int = 16, dirs:Int = 1) {
 		try {

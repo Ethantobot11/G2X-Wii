@@ -21,8 +21,8 @@ using StringTools;
 @:headerInclude("sdl/SDLUtil.h")
 @:headerCode('
 #ifdef __WII__
-#include <whb/log.h>
-static inline void g2x_whb_log(const char *msg) { WHBLogPrint(msg); }
+// Wii has no WHB/UDP log: stub the boot log sink.
+static inline void g2x_whb_log(const char *msg) { (void)msg; }
 #else
 static inline void g2x_whb_log(const char *msg) { }
 #endif
@@ -295,8 +295,7 @@ class G2 {
 	public static function bootLog(message:String):Void {
 		trace(message);
 		bootMessages.push(message);
-		// Also goes to wut's log handlers - if the app was started with UDP
-		// logging, the line is broadcast to 255.255.255.255:4405 as well.
+		// Also goes to the native log sink if one is wired up.
 		try untyped __cpp__('g2x_whb_log({0}.utf8_str())', message) catch (e:Dynamic) {}
 		try {
 			if (bootLogFile == null) {

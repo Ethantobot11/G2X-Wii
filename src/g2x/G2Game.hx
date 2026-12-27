@@ -8,8 +8,8 @@ import Wii.Time;
    Runs the game: sets up G2, input and (for non-SDL builds) ProcUI, then
    loops until the app exits.
 
-   When SDL is used, SDL's Wii video driver already owns WHB/ProcUI - the
-   loop just polls SDL events instead of touching ProcUI again.
+   When SDL is used, SDL's Wii video driver owns the window and the loop
+   just polls SDL events.
 **/
 class G2Game {
 	public static var shouldQuit:Bool = false;
@@ -68,7 +68,7 @@ class G2Game {
 
 		while (true) {
 			#if sdl
-			// SDL's Wii backend processes WHB/ProcUI itself and posts SDL_QUIT.
+			// SDL polls events and posts SDL_QUIT when the app should exit.
 			if (sdl.SDLUtil.pollQuit()) break;
 			#else
 			final status = ProcUI.processMessages(true);
