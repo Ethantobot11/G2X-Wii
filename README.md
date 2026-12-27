@@ -18,6 +18,9 @@ What works today:
 - Wiimote IR pointer mapped to 640x480 and exposed as the "touch" surface,
   so `G2Input.touchX/Y` and `G2UIButton` hover/click work by pointing the
   Wiimote (A / 1 / 2 is the click button).
+- Nunchuk / Classic Controller analog sticks (`remoteStick*` /
+  `remoteRightStick*`) and Classic buttons mapped into the VPAD-style
+  gamepad bits, so a Classic controller plays the game directly.
 - libogc tick timer / `usleep` sleep (`src/wii/Time.hx`).
 - SDL2, SDL2_image, SDL2_mixer audio (aesnd/opusfile linked via the hxcpp
   wii toolchain).
@@ -55,9 +58,9 @@ over the network too).
 
 ## TODO
 
-- Nunchuk/Classic controller analog mappings.
 - Romfs/content loading conventions for Wii.
-- Runtime smoke test on Dolphin / real hardware.
+- Runtime smoke test on Dolphin / real hardware (Dolphin is installed and
+  running locally; boot the built `Main.dol` to confirm the game starts).
 - A CI workflow building the Wii target (needs devkitPro + libogc + wii-sdl2).
 
 ## License
