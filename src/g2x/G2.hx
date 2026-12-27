@@ -280,6 +280,9 @@ class G2 {
 	/** Creates a directory (and its parents) if needed. */
 	public static function ensureDir(path:String):Bool {
 		if (path == null || path == "") return false;
+		// libogc/newlib's mkdir() corrupts memory if the device (eg "sd:")
+		// isn't mounted, so skip directory creation on an unmounted SD.
+		if (path.startsWith("sd:") && !wii.Storage.hasSd()) return false;
 		try {
 			if (sys.FileSystem.exists(path)) return true;
 			final parent = haxe.io.Path.directory(path);
@@ -297,6 +300,7 @@ class G2 {
 		bootMessages.push(message);
 		// Also goes to the native log sink if one is wired up.
 		try untyped __cpp__('g2x_whb_log({0}.utf8_str())', message) catch (e:Dynamic) {}
+		if (!wii.Storage.hasSd()) return;
 		try {
 			if (bootLogFile == null) {
 				final dir = "sd:/apps/DELTASHIT/Logs";
