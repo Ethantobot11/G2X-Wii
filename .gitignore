@@ -20,3 +20,7 @@ hxcpp.n
 .idea/
 *.swp
 .DS_Store
+
+probe/build*/
+probe/**/build*/
+export/

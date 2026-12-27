@@ -28,9 +28,10 @@ static inline void g2x_whb_log(const char *msg) { }
 #endif
 ')
 class G2 {
-	public static inline var TV_WIDTH:Int = 1280;
-	public static inline var TV_HEIGHT:Int = 720;
-	public static inline var DRC_WIDTH:Int = 854;
+	public static inline var TV_WIDTH:Int = 640;
+	public static inline var TV_HEIGHT:Int = 480;
+	// Kept for API compatibility (Wii has a single screen).
+	public static inline var DRC_WIDTH:Int = 640;
 	public static inline var DRC_HEIGHT:Int = 480;
 
 	/**
@@ -68,9 +69,9 @@ class G2 {
 	/** True during the mirrored second draw pass (input effects suppressed). */
 	public static var mirrorPass:Bool = false;
 
-	/** Whether the GamePad renderer exists. */
+	/** Wii has a single screen (no GamePad). */
 	public static inline function hasDrc():Bool
-		return drcRenderer != null;
+		return false;
 
 	/** Effective draw target as a bool (true = GamePad). */
 	public static inline function onBottom():Bool
@@ -162,23 +163,9 @@ class G2 {
 		SDL.renderSetLogicalSize(renderer, width, height);
 		SDL.setRenderDrawBlendMode(renderer, SDL.BLENDMODE_BLEND);
 
-		// Second window for the GamePad screen.
-		bootLog("G2.init: SDL_CreateWindow (GamePad)");
-		drcWindow = SDL.createWindow("GamePad", SDL.WINDOWPOS_CENTERED, SDL.WINDOWPOS_CENTERED,
-			DRC_WIDTH, DRC_HEIGHT, SDL.WINDOW_Wii_GAMEPAD_ONLY);
-		if (drcWindow != null) {
-			drcRenderer = SDL.createRenderer(drcWindow, -1, SDL.RENDERER_ACCELERATED | SDL.RENDERER_PRESENTVSYNC);
-			if (drcRenderer == null)
-				drcRenderer = SDL.createRenderer(drcWindow, -1, 0);
-			if (drcRenderer != null) {
-				// Same logical space as the TV so game coordinates mean the
-				// same thing on both screens (the DRC is just scaled up).
-				SDL.renderSetLogicalSize(drcRenderer, width, height);
-				SDL.setRenderDrawBlendMode(drcRenderer, SDL.BLENDMODE_BLEND);
-			}
-		}
-		if (drcRenderer == null)
-			bootLog("G2.init: GamePad renderer unavailable, using TV only");
+		// Wii: single TV screen (no GamePad/DRC).
+		drcRenderer = null;
+		drcWindow = null;
 
 		SDL.showCursor(0);
 
@@ -313,7 +300,7 @@ class G2 {
 		try untyped __cpp__('g2x_whb_log({0}.utf8_str())', message) catch (e:Dynamic) {}
 		try {
 			if (bootLogFile == null) {
-				final dir = "fs:/vol/external01/DELTASHIT/Logs";
+				final dir = "sd:/apps/DELTASHIT/Logs";
 				ensureDir(dir);
 				final path = dir + "/G2X_boot.log";
 				bootLogFile = sys.FileSystem.exists(path) ?
@@ -372,10 +359,9 @@ class G2 {
 
 	/** Places where game assets may live, in lookup order. */
 	public static var contentRoots:Array<String> = [
-		"fs:/vol/content/",
+		"sd:/apps/DELTASHIT/",
+		"sd:/DELTASHIT/",
 		"romfs:/",
-		"fs:/vol/external01/",
-		"fs:/vol/external01/DELTASHIT/"
 	];
 
 	/**
@@ -388,7 +374,7 @@ class G2 {
 			if (sys.FileSystem.exists(path)) return path;
 
 			var rest = path;
-			for (prefix in ["fs:/vol/content/", "romfs:/", "fs:/vol/external01/"]) {
+			for (prefix in ["sd:/apps/DELTASHIT/", "romfs:/", "sd:/"]) {
 				if (rest.startsWith(prefix)) {
 					rest = rest.substr(prefix.length);
 					break;

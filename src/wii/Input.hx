@@ -1,0 +1,225 @@
+package wii;
+
+/**
+   Native Wii input: GameCube PAD and Wiimote (WPAD).
+
+   This is a Wii port scaffold. It exposes the same API surface as the Wii U
+   backend so G2Input can stay mostly unchanged.
+**/
+@:headerCode('
+#ifdef __WII__
+#include <gccore.h>
+#include <wiiuse/wpad.h>
+static PADStatus g2x_pad_status[4];
+static WPADData *g2x_wpad_data[4];
+
+static void g2x_input_init() {
+    PAD_Init();
+    WPAD_Init();
+    WPAD_SetDataFormat(WPAD_CHAN_0, WPAD_FMT_BTNS_ACC_IR);
+}
+
+static void g2x_input_update() {
+    PAD_ScanPads();
+    WPAD_ScanPads();
+    for (int i = 0; i < 4; i++) {
+        g2x_pad_status[i] = PAD_ButtonsHeld(i) ? g2x_pad_status[i] : g2x_pad_status[i];
+        g2x_wpad_data[i] = WPAD_Data(i);
+    }
+}
+
+static void g2x_input_shutdown() {}
+
+static u16 g2x_pad_held(int ch) { return PAD_ButtonsHeld(ch); }
+static u16 g2x_pad_down(int ch) { return PAD_ButtonsDown(ch); }
+static u16 g2x_pad_up(int ch) { return PAD_ButtonsUp(ch); }
+static s8 g2x_pad_stickx(int ch) { return PAD_StickX(ch); }
+static s8 g2x_pad_sticky(int ch) { return PAD_StickY(ch); }
+static s8 g2x_pad_subx(int ch) { return PAD_SubStickX(ch); }
+static s8 g2x_pad_suby(int ch) { return PAD_SubStickY(ch); }
+
+static u32 g2x_wpad_held(int ch) { return WPAD_ButtonsHeld(ch); }
+static u32 g2x_wpad_down(int ch) { return WPAD_ButtonsDown(ch); }
+static u32 g2x_wpad_up(int ch) { return WPAD_ButtonsUp(ch); }
+#else
+static void g2x_input_init() {}
+static void g2x_input_update() {}
+static void g2x_input_shutdown() {}
+static unsigned short g2x_pad_held(int) { return 0; }
+static unsigned short g2x_pad_down(int) { return 0; }
+static unsigned short g2x_pad_up(int) { return 0; }
+static signed char g2x_pad_stickx(int) { return 0; }
+static signed char g2x_pad_sticky(int) { return 0; }
+static signed char g2x_pad_subx(int) { return 0; }
+static signed char g2x_pad_suby(int) { return 0; }
+static unsigned int g2x_wpad_held(int) { return 0; }
+static unsigned int g2x_wpad_down(int) { return 0; }
+static unsigned int g2x_wpad_up(int) { return 0; }
+#endif
+
+// Map Wii PAD/WPAD buttons into the same VPAD-style bit layout G2Input uses.
+// VPAD bits (from G2Input expectations): A=0x8000,B=0x4000,X=0x2000,Y=0x1000,
+// LEFT=0x0800,RIGHT=0x0400,UP=0x0200,DOWN=0x0100,ZL=0x0080,ZR=0x0040,L=0x0020,R=0x0010,
+// PLUS=0x0008,MINUS=0x0004
+static unsigned int g2x_gamepad_hold() {
+#ifdef __WII__
+    unsigned int m = 0;
+    u16 h = g2x_pad_held(0);
+    if (h & PAD_BUTTON_A) m |= 0x8000;
+    if (h & PAD_BUTTON_B) m |= 0x4000;
+    if (h & PAD_BUTTON_X) m |= 0x2000;
+    if (h & PAD_BUTTON_Y) m |= 0x1000;
+    if (h & PAD_BUTTON_LEFT) m |= 0x0800;
+    if (h & PAD_BUTTON_RIGHT) m |= 0x0400;
+    if (h & PAD_BUTTON_UP) m |= 0x0200;
+    if (h & PAD_BUTTON_DOWN) m |= 0x0100;
+    if (h & PAD_TRIGGER_L) m |= 0x0020;
+    if (h & PAD_TRIGGER_R) m |= 0x0010;
+    if (h & PAD_TRIGGER_Z) m |= 0x0040;
+    if (h & PAD_BUTTON_START) m |= 0x0008;
+    u32 w = g2x_wpad_held(0);
+    if (w & WPAD_BUTTON_A) m |= 0x8000;
+    if (w & WPAD_BUTTON_B) m |= 0x4000;
+    if (w & WPAD_BUTTON_1) m |= 0x1000;
+    if (w & WPAD_BUTTON_2) m |= 0x2000;
+    if (w & WPAD_BUTTON_LEFT) m |= 0x0200;
+    if (w & WPAD_BUTTON_RIGHT) m |= 0x0100;
+    if (w & WPAD_BUTTON_UP) m |= 0x0400;
+    if (w & WPAD_BUTTON_DOWN) m |= 0x0800;
+    if (w & WPAD_BUTTON_PLUS) m |= 0x0008;
+    if (w & WPAD_BUTTON_MINUS) m |= 0x0004;
+    if (w & WPAD_BUTTON_HOME) m |= 0x0002;
+    return m;
+#else
+    return 0;
+#endif
+}
+static unsigned int g2x_gamepad_down() {
+#ifdef __WII__
+    unsigned int m = 0;
+    u16 h = g2x_pad_down(0);
+    if (h & PAD_BUTTON_A) m |= 0x8000;
+    if (h & PAD_BUTTON_B) m |= 0x4000;
+    if (h & PAD_BUTTON_X) m |= 0x2000;
+    if (h & PAD_BUTTON_Y) m |= 0x1000;
+    if (h & PAD_BUTTON_LEFT) m |= 0x0800;
+    if (h & PAD_BUTTON_RIGHT) m |= 0x0400;
+    if (h & PAD_BUTTON_UP) m |= 0x0200;
+    if (h & PAD_BUTTON_DOWN) m |= 0x0100;
+    if (h & PAD_TRIGGER_L) m |= 0x0020;
+    if (h & PAD_TRIGGER_R) m |= 0x0010;
+    if (h & PAD_TRIGGER_Z) m |= 0x0040;
+    if (h & PAD_BUTTON_START) m |= 0x0008;
+    u32 w = g2x_wpad_down(0);
+    if (w & WPAD_BUTTON_A) m |= 0x8000;
+    if (w & WPAD_BUTTON_B) m |= 0x4000;
+    if (w & WPAD_BUTTON_1) m |= 0x1000;
+    if (w & WPAD_BUTTON_2) m |= 0x2000;
+    if (w & WPAD_BUTTON_LEFT) m |= 0x0200;
+    if (w & WPAD_BUTTON_RIGHT) m |= 0x0100;
+    if (w & WPAD_BUTTON_UP) m |= 0x0400;
+    if (w & WPAD_BUTTON_DOWN) m |= 0x0800;
+    if (w & WPAD_BUTTON_PLUS) m |= 0x0008;
+    if (w & WPAD_BUTTON_MINUS) m |= 0x0004;
+    if (w & WPAD_BUTTON_HOME) m |= 0x0002;
+    return m;
+#else
+    return 0;
+#endif
+}
+static unsigned int g2x_gamepad_up() {
+#ifdef __WII__
+    unsigned int m = 0;
+    u16 h = g2x_pad_up(0);
+    if (h & PAD_BUTTON_A) m |= 0x8000;
+    if (h & PAD_BUTTON_B) m |= 0x4000;
+    if (h & PAD_BUTTON_X) m |= 0x2000;
+    if (h & PAD_BUTTON_Y) m |= 0x1000;
+    if (h & PAD_BUTTON_LEFT) m |= 0x0800;
+    if (h & PAD_BUTTON_RIGHT) m |= 0x0400;
+    if (h & PAD_BUTTON_UP) m |= 0x0200;
+    if (h & PAD_BUTTON_DOWN) m |= 0x0100;
+    if (h & PAD_TRIGGER_L) m |= 0x0020;
+    if (h & PAD_TRIGGER_R) m |= 0x0010;
+    if (h & PAD_TRIGGER_Z) m |= 0x0040;
+    if (h & PAD_BUTTON_START) m |= 0x0008;
+    u32 w = g2x_wpad_up(0);
+    if (w & WPAD_BUTTON_A) m |= 0x8000;
+    if (w & WPAD_BUTTON_B) m |= 0x4000;
+    if (w & WPAD_BUTTON_1) m |= 0x1000;
+    if (w & WPAD_BUTTON_2) m |= 0x2000;
+    if (w & WPAD_BUTTON_LEFT) m |= 0x0200;
+    if (w & WPAD_BUTTON_RIGHT) m |= 0x0100;
+    if (w & WPAD_BUTTON_UP) m |= 0x0400;
+    if (w & WPAD_BUTTON_DOWN) m |= 0x0800;
+    if (w & WPAD_BUTTON_PLUS) m |= 0x0008;
+    if (w & WPAD_BUTTON_MINUS) m |= 0x0004;
+    if (w & WPAD_BUTTON_HOME) m |= 0x0002;
+    return m;
+#else
+    return 0;
+#endif
+}
+static float g2x_left_stick_x() {
+#ifdef __WII__
+    float v = (float)g2x_pad_stickx(0) / 128.0f; if (v > 1) v = 1; if (v < -1) v = -1; return v;
+#else
+    return 0;
+#endif
+}
+static float g2x_left_stick_y() {
+#ifdef __WII__
+    float v = (float)g2x_pad_sticky(0) / 128.0f; if (v > 1) v = 1; if (v < -1) v = -1; return v;
+#else
+    return 0;
+#endif
+}
+static float g2x_right_stick_x() {
+#ifdef __WII__
+    float v = (float)g2x_pad_subx(0) / 128.0f; if (v > 1) v = 1; if (v < -1) v = -1; return v;
+#else
+    return 0;
+#endif
+}
+static float g2x_right_stick_y() {
+#ifdef __WII__
+    float v = (float)g2x_pad_suby(0) / 128.0f; if (v > 1) v = 1; if (v < -1) v = -1; return v;
+#else
+    return 0;
+#endif
+}
+')
+class Input {
+	public static function init():Void untyped __cpp__('g2x_input_init()');
+	public static function update():Void untyped __cpp__('g2x_input_update()');
+	public static function shutdown():Void untyped __cpp__('g2x_input_shutdown()');
+
+	// ---- GamePad-compatible API (mapped from PAD/WPAD) ----
+	public static function gamepadHold():Int return untyped __cpp__('(int)g2x_gamepad_hold()');
+	public static function gamepadPressed():Int return untyped __cpp__('(int)g2x_gamepad_down()');
+	public static function gamepadReleased():Int return untyped __cpp__('(int)g2x_gamepad_up()');
+	public static function leftStickX():Float return untyped __cpp__('g2x_left_stick_x()');
+	public static function leftStickY():Float return untyped __cpp__('g2x_left_stick_y()');
+	public static function rightStickX():Float return untyped __cpp__('g2x_right_stick_x()');
+	public static function rightStickY():Float return untyped __cpp__('g2x_right_stick_y()');
+
+	// Wii has no touch screen. Keep API for compatibility.
+	public static function touchPressed():Bool return false;
+	public static function touchX():Int return 0;
+	public static function touchY():Int return 0;
+	public static function rawTouchX():Int return 0;
+	public static function rawTouchY():Int return 0;
+	public static function gamepadBattery():Int return 0;
+
+	// ---- Wiimote/remote API stubs ----
+	public static function remoteHold(ch:Int = 0):Int return 0;
+	public static function remotePressed(ch:Int = 0):Int return 0;
+	public static function remoteReleased(ch:Int = 0):Int return 0;
+	public static function remoteConnected(ch:Int = 0):Bool return false;
+	public static function remoteFormat(ch:Int = 0):Int return -1;
+	public static function remoteExtension(ch:Int = 0):Int return 0;
+	public static function remoteStickX(ch:Int = 0):Float return 0;
+	public static function remoteStickY(ch:Int = 0):Float return 0;
+	public static function remoteRightStickX(ch:Int = 0):Float return 0;
+	public static function remoteRightStickY(ch:Int = 0):Float return 0;
+}
