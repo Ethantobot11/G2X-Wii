@@ -1,11 +1,13 @@
 package wii;
 
 /**
-   Native Wii input: GameCube PAD and Wiimote (WPAD).
+   Native Wii input: GameCube PAD and Wiimote (WPAD) with Nunchuk/Classic.
 
    Exposes the same API surface as the Wii U backend so G2Input can stay
    mostly unchanged. The Wiimote IR pointer is surfaced through the
    "touch" API (touchX/Y/touchPressed) so the cursor-based UI works.
+   Nunchuk/Classic analog sticks map to the left/right stick API, and
+   Classic buttons map into the VPAD-style bit layout G2Input uses.
 **/
 @:headerCode('
 #ifdef __WII__
@@ -58,6 +60,83 @@ static u32 g2x_wpad_up(int ch) { return WPAD_ButtonsUp(ch); }
 static int g2x_touch_pressed() { return g2x_ir_valid; }
 static int g2x_touch_x() { return (int)g2x_ir_x; }
 static int g2x_touch_y() { return (int)g2x_ir_y; }
+
+// ---- Nunchuk / Classic analog sticks ----
+static float g2x_stick_x(const struct joystick_t *js)
+{
+    float dx = (js->pos.x - js->center.x) / (js->max.x - js->center.x);
+    if (dx > 1) dx = 1; if (dx < -1) dx = -1; return dx;
+}
+static float g2x_stick_y(const struct joystick_t *js)
+{
+    // Raw pos.y grows downward; G2Input/VPAD convention is up = +1.
+    float dy = (js->pos.y - js->center.y) / (js->max.y - js->center.y);
+    if (dy > 1) dy = 1; if (dy < -1) dy = -1; return -dy;
+}
+static int g2x_wpad_ext(int ch)
+{
+    WPADData *wd = WPAD_Data(ch);
+    return wd ? wd->exp.type : WPAD_EXP_NONE;
+}
+static float g2x_remote_stick_x(int ch)
+{
+    WPADData *wd = WPAD_Data(ch); if (!wd) return 0;
+    if (wd->exp.type == WPAD_EXP_NUNCHUK) return g2x_stick_x(&wd->exp.nunchuk.js);
+    if (wd->exp.type == WPAD_EXP_CLASSIC) return g2x_stick_x(&wd->exp.classic.ljs);
+    return 0;
+}
+static float g2x_remote_stick_y(int ch)
+{
+    WPADData *wd = WPAD_Data(ch); if (!wd) return 0;
+    if (wd->exp.type == WPAD_EXP_NUNCHUK) return g2x_stick_y(&wd->exp.nunchuk.js);
+    if (wd->exp.type == WPAD_EXP_CLASSIC) return g2x_stick_y(&wd->exp.classic.ljs);
+    return 0;
+}
+static float g2x_remote_right_x(int ch)
+{
+    WPADData *wd = WPAD_Data(ch);
+    if (wd && wd->exp.type == WPAD_EXP_CLASSIC) return g2x_stick_x(&wd->exp.classic.rjs);
+    return 0;
+}
+static float g2x_remote_right_y(int ch)
+{
+    WPADData *wd = WPAD_Data(ch);
+    if (wd && wd->exp.type == WPAD_EXP_CLASSIC) return g2x_stick_y(&wd->exp.classic.rjs);
+    return 0;
+}
+
+// Classic Controller buttons -> VPAD-style bits.
+static unsigned int g2x_classic_map(u32 held)
+{
+    unsigned int m = 0;
+    if (held & WPAD_CLASSIC_BUTTON_A) m |= 0x8000;
+    if (held & WPAD_CLASSIC_BUTTON_B) m |= 0x4000;
+    if (held & WPAD_CLASSIC_BUTTON_X) m |= 0x2000;
+    if (held & WPAD_CLASSIC_BUTTON_Y) m |= 0x1000;
+    if (held & WPAD_CLASSIC_BUTTON_LEFT) m |= 0x0800;
+    if (held & WPAD_CLASSIC_BUTTON_RIGHT) m |= 0x0400;
+    if (held & WPAD_CLASSIC_BUTTON_UP) m |= 0x0200;
+    if (held & WPAD_CLASSIC_BUTTON_DOWN) m |= 0x0100;
+    if (held & WPAD_CLASSIC_BUTTON_ZL) m |= 0x0080;
+    if (held & WPAD_CLASSIC_BUTTON_ZR) m |= 0x0040;
+    if (held & WPAD_CLASSIC_BUTTON_FULL_L) m |= 0x0020;
+    if (held & WPAD_CLASSIC_BUTTON_FULL_R) m |= 0x0010;
+    if (held & WPAD_CLASSIC_BUTTON_PLUS) m |= 0x0008;
+    if (held & WPAD_CLASSIC_BUTTON_MINUS) m |= 0x0004;
+    return m;
+}
+static unsigned int g2x_classic_held() {
+    WPADData *wd = WPAD_Data(0);
+    return (wd && wd->exp.type == WPAD_EXP_CLASSIC) ? g2x_classic_map(wd->exp.classic.btns_held) : 0;
+}
+static unsigned int g2x_classic_down() {
+    WPADData *wd = WPAD_Data(0);
+    return (wd && wd->exp.type == WPAD_EXP_CLASSIC) ? g2x_classic_map(wd->exp.classic.btns) : 0;
+}
+static unsigned int g2x_classic_up() {
+    WPADData *wd = WPAD_Data(0);
+    return (wd && wd->exp.type == WPAD_EXP_CLASSIC) ? g2x_classic_map(wd->exp.classic.btns_released) : 0;
+}
 #else
 static void g2x_input_init() {}
 static void g2x_input_update() {}
@@ -75,9 +154,17 @@ static unsigned int g2x_wpad_up(int) { return 0; }
 static int g2x_touch_pressed() { return 0; }
 static int g2x_touch_x() { return 0; }
 static int g2x_touch_y() { return 0; }
+static int g2x_wpad_ext(int) { return 0; }
+static float g2x_remote_stick_x(int) { return 0; }
+static float g2x_remote_stick_y(int) { return 0; }
+static float g2x_remote_right_x(int) { return 0; }
+static float g2x_remote_right_y(int) { return 0; }
+static unsigned int g2x_classic_held() { return 0; }
+static unsigned int g2x_classic_down() { return 0; }
+static unsigned int g2x_classic_up() { return 0; }
 #endif
 
-// Map Wii PAD/WPAD buttons into the same VPAD-style bit layout G2Input uses.
+// Map Wii PAD/WPAD/Classic buttons into the same VPAD-style bit layout G2Input uses.
 // VPAD bits (from G2Input expectations): A=0x8000,B=0x4000,X=0x2000,Y=0x1000,
 // LEFT=0x0800,RIGHT=0x0400,UP=0x0200,DOWN=0x0100,ZL=0x0080,ZR=0x0040,L=0x0020,R=0x0010,
 // PLUS=0x0008,MINUS=0x0004
@@ -109,7 +196,7 @@ static unsigned int g2x_gamepad_hold() {
     if (w & WPAD_BUTTON_PLUS) m |= 0x0008;
     if (w & WPAD_BUTTON_MINUS) m |= 0x0004;
     if (w & WPAD_BUTTON_HOME) m |= 0x0002;
-    return m;
+    return m | g2x_classic_held();
 #else
     return 0;
 #endif
@@ -142,7 +229,7 @@ static unsigned int g2x_gamepad_down() {
     if (w & WPAD_BUTTON_PLUS) m |= 0x0008;
     if (w & WPAD_BUTTON_MINUS) m |= 0x0004;
     if (w & WPAD_BUTTON_HOME) m |= 0x0002;
-    return m;
+    return m | g2x_classic_down();
 #else
     return 0;
 #endif
@@ -175,7 +262,7 @@ static unsigned int g2x_gamepad_up() {
     if (w & WPAD_BUTTON_PLUS) m |= 0x0008;
     if (w & WPAD_BUTTON_MINUS) m |= 0x0004;
     if (w & WPAD_BUTTON_HOME) m |= 0x0002;
-    return m;
+    return m | g2x_classic_up();
 #else
     return 0;
 #endif
@@ -214,7 +301,7 @@ class Input {
 	public static function update():Void untyped __cpp__('g2x_input_update()');
 	public static function shutdown():Void untyped __cpp__('g2x_input_shutdown()');
 
-	// ---- GamePad-compatible API (mapped from PAD/WPAD) ----
+	// ---- GamePad-compatible API (mapped from PAD/WPAD/Classic) ----
 	public static function gamepadHold():Int return untyped __cpp__('(int)g2x_gamepad_hold()');
 	public static function gamepadPressed():Int return untyped __cpp__('(int)g2x_gamepad_down()');
 	public static function gamepadReleased():Int return untyped __cpp__('(int)g2x_gamepad_up()');
@@ -231,15 +318,15 @@ class Input {
 	public static function rawTouchY():Int return untyped __cpp__('(int)g2x_touch_y()');
 	public static function gamepadBattery():Int return 0;
 
-	// ---- Wiimote/remote API ----
+	// ---- Wiimote / Nunchuk / Classic ----
 	public static function remoteHold(ch:Int = 0):Int return untyped __cpp__('(int)g2x_wpad_held({0})', ch);
 	public static function remotePressed(ch:Int = 0):Int return untyped __cpp__('(int)g2x_wpad_down({0})', ch);
 	public static function remoteReleased(ch:Int = 0):Int return untyped __cpp__('(int)g2x_wpad_up({0})', ch);
 	public static function remoteConnected(ch:Int = 0):Bool return untyped __cpp__('WPAD_Probe({0}, 0) == WPAD_ERR_NONE', ch);
 	public static function remoteFormat(ch:Int = 0):Int return -1;
-	public static function remoteExtension(ch:Int = 0):Int return 0;
-	public static function remoteStickX(ch:Int = 0):Float return 0;
-	public static function remoteStickY(ch:Int = 0):Float return 0;
-	public static function remoteRightStickX(ch:Int = 0):Float return 0;
-	public static function remoteRightStickY(ch:Int = 0):Float return 0;
+	public static function remoteExtension(ch:Int = 0):Int return untyped __cpp__('(int)g2x_wpad_ext({0})', ch);
+	public static function remoteStickX(ch:Int = 0):Float return untyped __cpp__('g2x_remote_stick_x({0})', ch);
+	public static function remoteStickY(ch:Int = 0):Float return untyped __cpp__('g2x_remote_stick_y({0})', ch);
+	public static function remoteRightStickX(ch:Int = 0):Float return untyped __cpp__('g2x_remote_right_x({0})', ch);
+	public static function remoteRightStickY(ch:Int = 0):Float return untyped __cpp__('g2x_remote_right_y({0})', ch);
 }
