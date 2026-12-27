@@ -1,0 +1,39 @@
+# G2X-Wii example - builds a Wii .rpx (and .wuhb) directly with hxcpp
+#
+# Needs:
+#  - haxe + hxcpp (the hxcpp-Wii fork)
+#  - devkitPro with wut + devkitPPC
+#  - SDL2 / SDL2_image portlibs for Wii
+#
+# Run: haxe build.hxml
+
+-cp src
+-cp ../src
+-main Main
+
+-lib hxcpp
+
+# Wii target
+-D Wii
+-D wii
+-D HAXEWii
+
+# Renderer libraries
+-D sdl
+-D sdl_image
+-D sdl_mixer
+
+# romfs support (romfs-Wii)
+#-D romfs
+
+# Also produce a .wuhb next to the .rpx
+-D wuhb
+-D WUHB_NAME="G2X Hello"
+-D WUHB_SHORT_NAME="G2X"
+-D WUHB_AUTHOR="Ethantobot"
+
+-D HXCPP_STACK_TRACE
+-D HXCPP_STACK_LINE
+-D message.reporting=pretty
+
+-cpp build
