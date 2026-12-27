@@ -235,7 +235,7 @@ class Input {
 	public static function remoteHold(ch:Int = 0):Int return untyped __cpp__('(int)g2x_wpad_held({0})', ch);
 	public static function remotePressed(ch:Int = 0):Int return untyped __cpp__('(int)g2x_wpad_down({0})', ch);
 	public static function remoteReleased(ch:Int = 0):Int return untyped __cpp__('(int)g2x_wpad_up({0})', ch);
-	public static function remoteConnected(ch:Int = 0):Bool return untyped __cpp__('WPAD_Connected({0}) != 0', ch);
+	public static function remoteConnected(ch:Int = 0):Bool return untyped __cpp__('WPAD_Probe({0}, 0) == WPAD_ERR_NONE', ch);
 	public static function remoteFormat(ch:Int = 0):Int return -1;
 	public static function remoteExtension(ch:Int = 0):Int return 0;
 	public static function remoteStickX(ch:Int = 0):Float return 0;

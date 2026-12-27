@@ -1,6 +1,6 @@
 package g2x;
 
-import Wii.Time;
+import wii.Time;
 
 private typedef TimerMetadata = {
 	targetTime:Int,

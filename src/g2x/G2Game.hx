@@ -1,8 +1,8 @@
 package g2x;
 
-import Wii.Input;
-import Wii.ProcUI;
-import Wii.Time;
+import wii.Input;
+import wii.ProcUI;
+import wii.Time;
 
 /**
    Runs the game: sets up G2, input and (for non-SDL builds) ProcUI, then

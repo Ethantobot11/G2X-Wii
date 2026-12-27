@@ -1,6 +1,6 @@
 package g2x;
 
-import Wii.Input;
+import wii.Input;
 
 /**
    Cross-controller input state, refreshed every frame by G2Game.

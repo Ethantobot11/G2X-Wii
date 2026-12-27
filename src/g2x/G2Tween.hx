@@ -1,6 +1,6 @@
 package g2x;
 
-import Wii.Time;
+import wii.Time;
 import g2x.G2Math;
 import g2x.G2;
 import g2x.G2Color;

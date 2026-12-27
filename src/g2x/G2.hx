@@ -176,7 +176,7 @@ class G2 {
 
 		#if romfs
 		bootLog("G2.init: romfsInit");
-		Wii.Storage.romfsInit();
+		wii.Storage.romfsInit();
 		#end
 
 		bootLog("G2.init: done");
@@ -255,7 +255,7 @@ class G2 {
 		SDL_image.quit();
 		#end
 		#if romfs
-		Wii.Storage.romfsExit();
+		wii.Storage.romfsExit();
 		#end
 		if (drcRenderer != null) { SDL.destroyRenderer(drcRenderer); drcRenderer = null; }
 		if (drcWindow != null) { SDL.destroyWindow(drcWindow); drcWindow = null; }
@@ -318,11 +318,11 @@ class G2 {
 	public static function drawInputDebug():Void {
 		final prev = bottom;
 		bottom = false;
-		final vpad = Wii.Input.gamepadHold();
-		final vtrig = Wii.Input.gamepadPressed();
+		final vpad = wii.Input.gamepadHold();
+		final vtrig = wii.Input.gamepadPressed();
 		drawText('vpad ' + StringTools.hex(vpad, 8) + ' trig ' + StringTools.hex(vtrig, 8), 8, 8, 0xFFFFFFFF, 1, 1, 1);
-		final raw = Wii.Input.rawTouchX() + ',' + Wii.Input.rawTouchY();
-		final cal = Wii.Input.touchPressed() ? Wii.Input.touchX() + ',' + Wii.Input.touchY() : '-';
+		final raw = wii.Input.rawTouchX() + ',' + wii.Input.rawTouchY();
+		final cal = wii.Input.touchPressed() ? wii.Input.touchX() + ',' + wii.Input.touchY() : '-';
 		drawText('raw ' + raw + ' cal ' + cal, 8, 24, 0xFFFFFFFF, 1, 1, 1);
 		drawText('g2 ' + StringTools.hex(G2Input.held, 8) + ' press ' + StringTools.hex(G2Input.pressed, 8), 8, 40, 0xFFFFFFFF, 1, 1, 1);
 		drawText('g2 touch ' + (G2Input.touched ? G2Input.touchX + ',' + G2Input.touchY : '-'), 8, 56, 0xFFFFFFFF, 1, 1, 1);
