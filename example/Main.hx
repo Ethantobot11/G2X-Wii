@@ -29,7 +29,7 @@ class HelloState extends G2State {
 		box.makeGraphic(160, 120, G2Color.fromRGB(220, 50, 90));
 		add(box);
 
-		hint = new G2Text(40, 640, "Left stick: move  A: recolor  MINUS: quit");
+		hint = new G2Text(40, 440, "Left stick: move  A: recolor  MINUS: quit");
 		hint.scale.set(2, 2);
 		hint.color = G2Color.GRAY;
 		add(hint);

@@ -1,55 +1,27 @@
 # -----------------------------------------------------------------------------
-# G2X-Wii - builds a Haxe project into a Wii .rpx and .wuhb
+# G2X-Wii - builds a Haxe project into a Wii .elf and .dol
 #
-#   make            -> .rpx + .wuhb
-#   make rpx        -> .rpx only
-#   make wuhb       -> .wuhb (with romfs content when the folder exists)
+#   make     -> build/Main.elf + build/Main.dol (via hxcpp wii toolchain)
 #   make clean
 #
-# The .rpx is produced by hxcpp (see build.hxml), the .wuhb is packed here
-# with wuhbtool so romfs content can be included.
+# The .elf/.dol are produced by hxcpp (see build.hxml); elf2dol runs as the
+# hxcpp postlink step. Load the .dol with your Wii loader or Dolphin.
 # -----------------------------------------------------------------------------
 
-HAXE        ?= haxe
-HXML        ?= build.hxml
-BUILD       ?= build
-TARGET      ?= Main
+HAXE      ?= haxe
+HXML      ?= build.hxml
+BUILD     ?= build
+TARGET    ?= Main
 
-APP_NAME    ?= G2X App
-APP_SHORT   ?= G2X
-APP_AUTHOR  ?= Ethantobot
-ROMFS       ?= romfs
-ICON        ?= icon.png
-TV_SPLASH   ?= tv.png
-DRC_SPLASH  ?= drc.png
+ELF       := $(BUILD)/$(TARGET).elf
+DOL       := $(BUILD)/$(TARGET).dol
 
-RPX         := $(BUILD)/$(TARGET).rpx
-WUHB        := $(BUILD)/$(TARGET).wuhb
+.PHONY: all clean
 
-WUHB_FLAGS  := --name "$(APP_NAME)" --short-name "$(APP_SHORT)" --author "$(APP_AUTHOR)"
-ifneq (,$(wildcard $(ICON)))
-WUHB_FLAGS  += --icon=$(ICON)
-endif
-ifneq (,$(wildcard $(TV_SPLASH)))
-WUHB_FLAGS  += --tv-image=$(TV_SPLASH)
-endif
-ifneq (,$(wildcard $(DRC_SPLASH)))
-WUHB_FLAGS  += --drc-image=$(DRC_SPLASH)
-endif
-ifneq (,$(wildcard $(ROMFS)))
-WUHB_FLAGS  += --content=$(ROMFS)
-endif
-
-.PHONY: all rpx wuhb clean
-
-all: rpx wuhb
-
-rpx:
+all:
 	$(HAXE) $(HXML)
-
-wuhb: rpx
-	wuhbtool $(RPX) $(WUHB) $(WUHB_FLAGS)
-	@echo built ... $(WUHB)
+	@echo built ... $(ELF)
+	@echo built ... $(DOL)
 
 clean:
 	rm -rf $(BUILD)
