@@ -6,7 +6,7 @@
   "description": "A citro-style 2D game framework for Haxe on the Nintendo Wii.",
   "version": "0.1.0",
   "classPath": "src",
-  "releasenote": "First Wii release: native ProcUI/input, SDL2 GX2 renderer, RPX/WUHB output.",
+  "releasenote": "Wii scaffold: libogc input (PAD/WPAD + IR pointer), SDL2 renderer, ELF/DOL output.",
   "contributors": ["Ethantobot11"],
   "dependencies": {}
 }
