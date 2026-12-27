@@ -3,15 +3,19 @@ package wii;
 /**
    Native Wii input: GameCube PAD and Wiimote (WPAD).
 
-   This is a Wii port scaffold. It exposes the same API surface as the Wii U
-   backend so G2Input can stay mostly unchanged.
+   Exposes the same API surface as the Wii U backend so G2Input can stay
+   mostly unchanged. The Wiimote IR pointer is surfaced through the
+   "touch" API (touchX/Y/touchPressed) so the cursor-based UI works.
 **/
 @:headerCode('
 #ifdef __WII__
 #include <gccore.h>
 #include <wiiuse/wpad.h>
-static PADStatus g2x_pad_status[4];
-static WPADData *g2x_wpad_data[4];
+
+// Last Wiimote IR pointer state (channel 0), mapped to 640x480 screen space.
+static float g2x_ir_x = 320.0f;
+static float g2x_ir_y = 240.0f;
+static int g2x_ir_valid = 0;
 
 static void g2x_input_init() {
     PAD_Init();
@@ -22,9 +26,17 @@ static void g2x_input_init() {
 static void g2x_input_update() {
     PAD_ScanPads();
     WPAD_ScanPads();
-    for (int i = 0; i < 4; i++) {
-        g2x_pad_status[i] = PAD_ButtonsHeld(i) ? g2x_pad_status[i] : g2x_pad_status[i];
-        g2x_wpad_data[i] = WPAD_Data(i);
+    WPADData *wd = WPAD_Data(WPAD_CHAN_0);
+    if (wd && wd->ir.valid)
+    {
+        // IR space is 0..1024 x 0..768; Wii video is 640x480 (4:3).
+        g2x_ir_x = (float)wd->ir.x / 1024.0f * 640.0f;
+        g2x_ir_y = (float)wd->ir.y / 768.0f * 480.0f;
+        g2x_ir_valid = 1;
+    }
+    else
+    {
+        g2x_ir_valid = 0;
     }
 }
 
@@ -41,6 +53,11 @@ static s8 g2x_pad_suby(int ch) { return PAD_SubStickY(ch); }
 static u32 g2x_wpad_held(int ch) { return WPAD_ButtonsHeld(ch); }
 static u32 g2x_wpad_down(int ch) { return WPAD_ButtonsDown(ch); }
 static u32 g2x_wpad_up(int ch) { return WPAD_ButtonsUp(ch); }
+
+// Wiimote IR pointer, exposed as the "touch" surface.
+static int g2x_touch_pressed() { return g2x_ir_valid; }
+static int g2x_touch_x() { return (int)g2x_ir_x; }
+static int g2x_touch_y() { return (int)g2x_ir_y; }
 #else
 static void g2x_input_init() {}
 static void g2x_input_update() {}
@@ -55,6 +72,9 @@ static signed char g2x_pad_suby(int) { return 0; }
 static unsigned int g2x_wpad_held(int) { return 0; }
 static unsigned int g2x_wpad_down(int) { return 0; }
 static unsigned int g2x_wpad_up(int) { return 0; }
+static int g2x_touch_pressed() { return 0; }
+static int g2x_touch_x() { return 0; }
+static int g2x_touch_y() { return 0; }
 #endif
 
 // Map Wii PAD/WPAD buttons into the same VPAD-style bit layout G2Input uses.
@@ -203,19 +223,19 @@ class Input {
 	public static function rightStickX():Float return untyped __cpp__('g2x_right_stick_x()');
 	public static function rightStickY():Float return untyped __cpp__('g2x_right_stick_y()');
 
-	// Wii has no touch screen. Keep API for compatibility.
-	public static function touchPressed():Bool return false;
-	public static function touchX():Int return 0;
-	public static function touchY():Int return 0;
-	public static function rawTouchX():Int return 0;
-	public static function rawTouchY():Int return 0;
+	// Wiimote IR pointer as the "touch" surface (640x480 screen space).
+	public static function touchPressed():Bool return untyped __cpp__('g2x_touch_pressed() != 0');
+	public static function touchX():Int return untyped __cpp__('(int)g2x_touch_x()');
+	public static function touchY():Int return untyped __cpp__('(int)g2x_touch_y()');
+	public static function rawTouchX():Int return untyped __cpp__('(int)g2x_touch_x()');
+	public static function rawTouchY():Int return untyped __cpp__('(int)g2x_touch_y()');
 	public static function gamepadBattery():Int return 0;
 
-	// ---- Wiimote/remote API stubs ----
-	public static function remoteHold(ch:Int = 0):Int return 0;
-	public static function remotePressed(ch:Int = 0):Int return 0;
-	public static function remoteReleased(ch:Int = 0):Int return 0;
-	public static function remoteConnected(ch:Int = 0):Bool return false;
+	// ---- Wiimote/remote API ----
+	public static function remoteHold(ch:Int = 0):Int return untyped __cpp__('(int)g2x_wpad_held({0})', ch);
+	public static function remotePressed(ch:Int = 0):Int return untyped __cpp__('(int)g2x_wpad_down({0})', ch);
+	public static function remoteReleased(ch:Int = 0):Int return untyped __cpp__('(int)g2x_wpad_up({0})', ch);
+	public static function remoteConnected(ch:Int = 0):Bool return untyped __cpp__('WPAD_Connected({0}) != 0', ch);
 	public static function remoteFormat(ch:Int = 0):Int return -1;
 	public static function remoteExtension(ch:Int = 0):Int return 0;
 	public static function remoteStickX(ch:Int = 0):Float return 0;
