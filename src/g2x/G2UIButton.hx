@@ -9,6 +9,8 @@ class G2UIButton extends G2Sprite
 {
 	public var label:G2Text;
 	public var onClicked:Void->Void;
+	/** Selection highlight for D-pad/keyboard navigation (set by the state). */
+	public var focused:Bool = false;
 
 	private var isHovered:Bool = false;
 	private var baseColor:G2Color;
@@ -42,16 +44,25 @@ class G2UIButton extends G2Sprite
 		label.y = this.y + (height - label.height) / 2;
 		if (!label.isDestroyed)
 			label.update();
-		if (bottom && G2Input.keyHeld(G2Key.TOUCH))
+		var clickedByPointer = false;
+		if (focused)
+		{
+			isHovered = true;
+		}
+		else if (bottom && G2Input.keyHeld(G2Key.TOUCH))
 		{
 			var t = G2Input.touch;
 			isHovered = (t.px >= x && t.px <= x + width && t.py >= y && t.py <= y + height);
+			clickedByPointer = isHovered && G2Input.keyPressed(G2Key.TOUCH);
 		}
 		else
 		{
 			isHovered = false;
 		}
-		if (!G2.mirrorPass && isHovered && (G2Input.keyPressed(G2Key.A) || G2Input.keyPressed(G2Key.TOUCH)))
+		// Confirm with A/2 on the selected button, or click a hovered button
+		// with A/2 or a fresh pointer touch. A focused button is not clicked
+		// by the pointer just becoming valid (e.g. the Wiimote IR acquiring).
+		if (!G2.mirrorPass && ((isHovered && G2Input.keyPressed(G2Key.A)) || clickedByPointer))
 		{
 			if (onClicked != null)
 				onClicked();

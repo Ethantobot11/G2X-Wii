@@ -120,6 +120,12 @@ class G2Game {
 					G2.mirrorPass = false;
 					G2.deltaTime = dt;
 				}
+				G2.forceBottom = 0;
+				G2.drawPointer();
+				if (G2.hasDrc()) {
+					G2.forceBottom = 1;
+					G2.drawPointer();
+				}
 				G2.forceBottom = -1;
 			}
 			if (G2.inputDebug) G2.drawInputDebug();

@@ -16,6 +16,10 @@ class G2Save {
 	private var savePath:String = "sd:/apps/DELTASHIT/Saves/save.json";
 
 	public function new(files:Int = 16, dirs:Int = 1) {
+		status = SUCCESSFUL;
+		// No SD card mounted (e.g. a vWii channel launch whose mount timed
+		// out): keep settings in memory only and never touch sd:.
+		if (!wii.Storage.hasSd()) return;
 		try {
 			final dir = haxe.io.Path.directory(savePath);
 			if (dir != null && dir != "") G2.ensureDir(dir);
@@ -34,7 +38,7 @@ class G2Save {
 	}
 
 	public function flush():Bool {
-		if (status != SUCCESSFUL) return false;
+		if (status != SUCCESSFUL || !wii.Storage.hasSd()) return false;
 
 		try {
 			File.saveContent(savePath, Json.stringify(data));
@@ -46,7 +50,7 @@ class G2Save {
 	}
 
 	public function delete(alsoResetData:Bool = true):Bool {
-		if (status != SUCCESSFUL) return false;
+		if (status != SUCCESSFUL || !wii.Storage.hasSd()) return false;
 
 		if (alsoResetData) data = {};
 

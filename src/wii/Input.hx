@@ -23,6 +23,30 @@ static void g2x_input_init() {
     PAD_Init();
     WPAD_Init();
     WPAD_SetDataFormat(WPAD_CHAN_0, WPAD_FMT_BTNS_ACC_IR);
+    // Make libogc report the IR pointer directly in the 640x480 screen space
+    // (its default virtual resolution is 560x420, which made the on-screen
+    // cursor not match the TV/mouse position).
+    WPAD_SetVRes(WPAD_CHAN_0, 640, 480);
+}
+
+// libogc maps its 560x420 IR box onto the virtual screen, but the actual
+// pointing range of the sensor bar (what Wii games and the Dolphin mouse use)
+// is narrower: ir.x covers ~60.7..578.3 and ir.y ~26..434 for the screen.
+// Scale that range back to the full 640x480 screen so the cursor lands where
+// the player points (and under the mouse in Dolphin).
+static float g2x_map_ir_x(float x)
+{
+    float v = x * 1.2366f - 75.1f;
+    if (v < 0.0f) v = 0.0f;
+    if (v > 639.0f) v = 639.0f;
+    return v;
+}
+static float g2x_map_ir_y(float y)
+{
+    float v = y * 1.1765f - 30.6f;
+    if (v < 0.0f) v = 0.0f;
+    if (v > 479.0f) v = 479.0f;
+    return v;
 }
 
 static void g2x_input_update() {
@@ -31,9 +55,9 @@ static void g2x_input_update() {
     WPADData *wd = WPAD_Data(WPAD_CHAN_0);
     if (wd && wd->ir.valid)
     {
-        // IR space is 0..1024 x 0..768; Wii video is 640x480 (4:3).
-        g2x_ir_x = (float)wd->ir.x / 1024.0f * 640.0f;
-        g2x_ir_y = (float)wd->ir.y / 768.0f * 480.0f;
+        // WPAD_SetVRes(0, 640, 480) -> ir.x/ir.y are 0..639 x 0..479.
+        g2x_ir_x = g2x_map_ir_x((float)wd->ir.x);
+        g2x_ir_y = g2x_map_ir_y((float)wd->ir.y);
         g2x_ir_valid = 1;
     }
     else
@@ -56,8 +80,14 @@ static u32 g2x_wpad_held(int ch) { return WPAD_ButtonsHeld(ch); }
 static u32 g2x_wpad_down(int ch) { return WPAD_ButtonsDown(ch); }
 static u32 g2x_wpad_up(int ch) { return WPAD_ButtonsUp(ch); }
 
-// Wiimote IR pointer, exposed as the "touch" surface.
-static int g2x_touch_pressed() { return g2x_ir_valid; }
+// Wiimote mode: 0 = Normal (vertical remote, pointer + normal D-pad),
+//               1 = Gaming (horizontal/sideways remote, rotated D-pad,
+//                   no pointer). 2 = confirm (A), 1 = back (B).
+static int g2x_wpad_horizontal = 0;
+static void g2x_set_wpad_horizontal(int h) { g2x_wpad_horizontal = h ? 1 : 0; }
+
+// Wiimote IR pointer, exposed as the "touch" surface. Only in vertical mode.
+static int g2x_touch_pressed() { return g2x_ir_valid && !g2x_wpad_horizontal; }
 static int g2x_touch_x() { return (int)g2x_ir_x; }
 static int g2x_touch_y() { return (int)g2x_ir_y; }
 
@@ -168,6 +198,37 @@ static unsigned int g2x_classic_up() { return 0; }
 // VPAD bits (from G2Input expectations): A=0x8000,B=0x4000,X=0x2000,Y=0x1000,
 // LEFT=0x0800,RIGHT=0x0400,UP=0x0200,DOWN=0x0100,ZL=0x0080,ZR=0x0040,L=0x0020,R=0x0010,
 // PLUS=0x0008,MINUS=0x0004
+
+static unsigned int g2x_wpad_map(unsigned int w)
+{
+#ifdef __WII__
+    unsigned int m = 0;
+    if (w & WPAD_BUTTON_A) m |= 0x8000;              // A
+    if (w & WPAD_BUTTON_B) m |= 0x4000;              // B
+    if (w & WPAD_BUTTON_1) m |= 0x1000 | 0x4000;     // 1 = back (B)
+    if (w & WPAD_BUTTON_2) m |= 0x2000 | 0x8000;     // 2 = confirm (A)
+    if (g2x_wpad_horizontal) {
+        // Sideways remote: the D-pad is rotated 90 deg, so the button the
+        // player sees as UP is the physical LEFT one.
+        if (w & WPAD_BUTTON_LEFT)  m |= 0x0200;      // UP
+        if (w & WPAD_BUTTON_RIGHT) m |= 0x0100;      // DOWN
+        if (w & WPAD_BUTTON_UP)    m |= 0x0400;      // RIGHT
+        if (w & WPAD_BUTTON_DOWN)  m |= 0x0800;      // LEFT
+    } else {
+        if (w & WPAD_BUTTON_LEFT)  m |= 0x0800;      // LEFT
+        if (w & WPAD_BUTTON_RIGHT) m |= 0x0400;      // RIGHT
+        if (w & WPAD_BUTTON_UP)    m |= 0x0200;      // UP
+        if (w & WPAD_BUTTON_DOWN)  m |= 0x0100;      // DOWN
+    }
+    if (w & WPAD_BUTTON_PLUS)  m |= 0x0008;
+    if (w & WPAD_BUTTON_MINUS) m |= 0x0004;
+    if (w & WPAD_BUTTON_HOME)  m |= 0x0002;
+    return m;
+#else
+    (void)w; return 0;
+#endif
+}
+
 static unsigned int g2x_gamepad_hold() {
 #ifdef __WII__
     unsigned int m = 0;
@@ -184,19 +245,8 @@ static unsigned int g2x_gamepad_hold() {
     if (h & PAD_TRIGGER_R) m |= 0x0010;
     if (h & PAD_TRIGGER_Z) m |= 0x0040;
     if (h & PAD_BUTTON_START) m |= 0x0008;
-    u32 w = g2x_wpad_held(0);
-    if (w & WPAD_BUTTON_A) m |= 0x8000;
-    if (w & WPAD_BUTTON_B) m |= 0x4000;
-    if (w & WPAD_BUTTON_1) m |= 0x1000;
-    if (w & WPAD_BUTTON_2) m |= 0x2000;
-    if (w & WPAD_BUTTON_LEFT) m |= 0x0200;
-    if (w & WPAD_BUTTON_RIGHT) m |= 0x0100;
-    if (w & WPAD_BUTTON_UP) m |= 0x0400;
-    if (w & WPAD_BUTTON_DOWN) m |= 0x0800;
-    if (w & WPAD_BUTTON_PLUS) m |= 0x0008;
-    if (w & WPAD_BUTTON_MINUS) m |= 0x0004;
-    if (w & WPAD_BUTTON_HOME) m |= 0x0002;
-    return m | g2x_classic_held();
+    unsigned int wm = g2x_wpad_map(g2x_wpad_held(0));
+    return m | wm | g2x_classic_held();
 #else
     return 0;
 #endif
@@ -217,19 +267,8 @@ static unsigned int g2x_gamepad_down() {
     if (h & PAD_TRIGGER_R) m |= 0x0010;
     if (h & PAD_TRIGGER_Z) m |= 0x0040;
     if (h & PAD_BUTTON_START) m |= 0x0008;
-    u32 w = g2x_wpad_down(0);
-    if (w & WPAD_BUTTON_A) m |= 0x8000;
-    if (w & WPAD_BUTTON_B) m |= 0x4000;
-    if (w & WPAD_BUTTON_1) m |= 0x1000;
-    if (w & WPAD_BUTTON_2) m |= 0x2000;
-    if (w & WPAD_BUTTON_LEFT) m |= 0x0200;
-    if (w & WPAD_BUTTON_RIGHT) m |= 0x0100;
-    if (w & WPAD_BUTTON_UP) m |= 0x0400;
-    if (w & WPAD_BUTTON_DOWN) m |= 0x0800;
-    if (w & WPAD_BUTTON_PLUS) m |= 0x0008;
-    if (w & WPAD_BUTTON_MINUS) m |= 0x0004;
-    if (w & WPAD_BUTTON_HOME) m |= 0x0002;
-    return m | g2x_classic_down();
+    unsigned int wm = g2x_wpad_map(g2x_wpad_down(0));
+    return m | wm | g2x_classic_down();
 #else
     return 0;
 #endif
@@ -250,19 +289,8 @@ static unsigned int g2x_gamepad_up() {
     if (h & PAD_TRIGGER_R) m |= 0x0010;
     if (h & PAD_TRIGGER_Z) m |= 0x0040;
     if (h & PAD_BUTTON_START) m |= 0x0008;
-    u32 w = g2x_wpad_up(0);
-    if (w & WPAD_BUTTON_A) m |= 0x8000;
-    if (w & WPAD_BUTTON_B) m |= 0x4000;
-    if (w & WPAD_BUTTON_1) m |= 0x1000;
-    if (w & WPAD_BUTTON_2) m |= 0x2000;
-    if (w & WPAD_BUTTON_LEFT) m |= 0x0200;
-    if (w & WPAD_BUTTON_RIGHT) m |= 0x0100;
-    if (w & WPAD_BUTTON_UP) m |= 0x0400;
-    if (w & WPAD_BUTTON_DOWN) m |= 0x0800;
-    if (w & WPAD_BUTTON_PLUS) m |= 0x0008;
-    if (w & WPAD_BUTTON_MINUS) m |= 0x0004;
-    if (w & WPAD_BUTTON_HOME) m |= 0x0002;
-    return m | g2x_classic_up();
+    unsigned int wm = g2x_wpad_map(g2x_wpad_up(0));
+    return m | wm | g2x_classic_up();
 #else
     return 0;
 #endif
@@ -299,6 +327,8 @@ static float g2x_right_stick_y() {
 class Input {
 	public static function init():Void untyped __cpp__('g2x_input_init()');
 	public static function update():Void untyped __cpp__('g2x_input_update()');
+	/** Wiimote mode: true = horizontal (gaming), false = vertical (pointer/normal). */
+	public static function setHorizontalMode(v:Bool):Void untyped __cpp__('g2x_set_wpad_horizontal({0} ? 1 : 0)', v);
 	public static function shutdown():Void untyped __cpp__('g2x_input_shutdown()');
 
 	// ---- GamePad-compatible API (mapped from PAD/WPAD/Classic) ----

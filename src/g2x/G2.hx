@@ -376,8 +376,10 @@ class G2 {
 		try {
 			if (sys.FileSystem.exists(path)) return path;
 
+			// WUHB/romfs asset paths are also looked up on the SD card, where
+			// the HBC zip puts them at sd:/apps/DELTASHIT/assets/...
 			var rest = path;
-			for (prefix in ["sd:/apps/DELTASHIT/", "romfs:/", "sd:/"]) {
+			for (prefix in ["sd:/apps/DELTASHIT/", "fs:/vol/content/", "romfs:/", "sd:/"]) {
 				if (rest.startsWith(prefix)) {
 					rest = rest.substr(prefix.length);
 					break;
@@ -386,6 +388,7 @@ class G2 {
 			if (rest == path) return path;
 
 			for (root in contentRoots) {
+				if (root.startsWith("sd:") && !wii.Storage.hasSd()) continue;
 				final candidate = root + rest;
 				if (sys.FileSystem.exists(candidate)) return candidate;
 			}
@@ -495,6 +498,29 @@ class G2 {
 		SDL.setRenderDrawColor(activeRenderer(), color.red, color.green, color.blue,
 			Std.int(G2Math.clamp(alpha * (color.alpha / 255.0), 0, 1) * 255));
 		SDLUtil.drawLine(activeRenderer(), Std.int(screenX(x1)), Std.int(screenY(y1)), Std.int(screenX(x2)), Std.int(screenY(y2)));
+	}
+
+	/** Whether the Wiimote pointer crosshair is drawn (only while IR is valid). */
+	public static var showPointer:Bool = true;
+
+	/** Draws the Wiimote pointer crosshair at the current touch position. */
+	public static function drawPointer():Void {
+		if (!showPointer || !G2Input.touched) return;
+		final x = G2Input.touchX;
+		final y = G2Input.touchY;
+		final prev = bottom;
+		final prevZoom = cameraZoom;
+		final prevCamX = cameraX;
+		final prevCamY = cameraY;
+		bottom = false;
+		cameraZoom = 1; cameraX = 0; cameraY = 0;
+		drawRect(x - 9, y - 1, 18, 2, 0xFFFFFFFF);
+		drawRect(x - 1, y - 9, 2, 18, 0xFFFFFFFF);
+		drawRectOutline(x - 10, y - 10, 20, 20, 0xFF000000);
+		drawLine(x - 8, y - 8, x - 3, y - 3, 0xFFFFFFFF);
+		drawLine(x + 3, y + 3, x + 8, y + 8, 0xFFFFFFFF);
+		cameraZoom = prevZoom; cameraX = prevCamX; cameraY = prevCamY;
+		bottom = prev;
 	}
 
 	/** Draws text with the built-in 8x8 font. Returns the drawn width. */
