@@ -44,7 +44,6 @@ class G2UIButton extends G2Sprite
 		label.y = this.y + (height - label.height) / 2;
 		if (!label.isDestroyed)
 			label.update();
-		var clickedByPointer = false;
 		if (focused)
 		{
 			isHovered = true;
@@ -53,16 +52,15 @@ class G2UIButton extends G2Sprite
 		{
 			var t = G2Input.touch;
 			isHovered = (t.px >= x && t.px <= x + width && t.py >= y && t.py <= y + height);
-			clickedByPointer = isHovered && G2Input.keyPressed(G2Key.TOUCH);
 		}
 		else
 		{
 			isHovered = false;
 		}
-		// Confirm with A/2 on the selected button, or click a hovered button
-		// with A/2 or a fresh pointer touch. A focused button is not clicked
-		// by the pointer just becoming valid (e.g. the Wiimote IR acquiring).
-		if (!G2.mirrorPass && ((isHovered && G2Input.keyPressed(G2Key.A)) || clickedByPointer))
+		// Confirm with A/2 on the selected (focused or pointer-hovered)
+		// button. The Wiimote pointer becoming valid must not click by itself;
+		// the states move the selection to the hovered button.
+		if (!G2.mirrorPass && isHovered && G2Input.keyPressed(G2Key.A))
 		{
 			if (onClicked != null)
 				onClicked();

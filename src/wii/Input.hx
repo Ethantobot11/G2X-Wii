@@ -19,6 +19,13 @@ static float g2x_ir_x = 320.0f;
 static float g2x_ir_y = 240.0f;
 static int g2x_ir_valid = 0;
 
+// Button state is tracked here from the held bits. The SDL2 Wii event pump
+// calls WPAD_ReadPending() before our update, which clears the libogc
+// "buttons just pressed" (btns_d) before we can read it; computing the edges
+// ourselves from the held state makes presses work on real hardware.
+static unsigned int g2x_wpad_cur = 0, g2x_wpad_prev = 0;
+static unsigned int g2x_classic_cur = 0, g2x_classic_prev = 0;
+
 static void g2x_input_init() {
     PAD_Init();
     WPAD_Init();
@@ -53,6 +60,10 @@ static void g2x_input_update() {
     PAD_ScanPads();
     WPAD_ScanPads();
     WPADData *wd = WPAD_Data(WPAD_CHAN_0);
+    g2x_wpad_prev = g2x_wpad_cur;
+    g2x_wpad_cur = WPAD_ButtonsHeld(WPAD_CHAN_0);
+    g2x_classic_prev = g2x_classic_cur;
+    g2x_classic_cur = (wd && wd->exp.type == WPAD_EXP_CLASSIC) ? wd->exp.classic.btns_held : 0;
     if (wd && wd->ir.valid)
     {
         // WPAD_SetVRes(0, 640, 480) -> ir.x/ir.y are 0..639 x 0..479.
@@ -76,9 +87,9 @@ static s8 g2x_pad_sticky(int ch) { return PAD_StickY(ch); }
 static s8 g2x_pad_subx(int ch) { return PAD_SubStickX(ch); }
 static s8 g2x_pad_suby(int ch) { return PAD_SubStickY(ch); }
 
-static u32 g2x_wpad_held(int ch) { return WPAD_ButtonsHeld(ch); }
-static u32 g2x_wpad_down(int ch) { return WPAD_ButtonsDown(ch); }
-static u32 g2x_wpad_up(int ch) { return WPAD_ButtonsUp(ch); }
+static u32 g2x_wpad_held(int ch) { return ch == 0 ? g2x_wpad_cur : 0; }
+static u32 g2x_wpad_down(int ch) { return ch == 0 ? (g2x_wpad_cur & ~g2x_wpad_prev) : 0; }
+static u32 g2x_wpad_up(int ch) { return ch == 0 ? (g2x_wpad_prev & ~g2x_wpad_cur) : 0; }
 
 // Wiimote mode: 0 = Normal (vertical remote, pointer + normal D-pad),
 //               1 = Gaming (horizontal/sideways remote, rotated D-pad,
@@ -155,18 +166,9 @@ static unsigned int g2x_classic_map(u32 held)
     if (held & WPAD_CLASSIC_BUTTON_MINUS) m |= 0x0004;
     return m;
 }
-static unsigned int g2x_classic_held() {
-    WPADData *wd = WPAD_Data(0);
-    return (wd && wd->exp.type == WPAD_EXP_CLASSIC) ? g2x_classic_map(wd->exp.classic.btns_held) : 0;
-}
-static unsigned int g2x_classic_down() {
-    WPADData *wd = WPAD_Data(0);
-    return (wd && wd->exp.type == WPAD_EXP_CLASSIC) ? g2x_classic_map(wd->exp.classic.btns) : 0;
-}
-static unsigned int g2x_classic_up() {
-    WPADData *wd = WPAD_Data(0);
-    return (wd && wd->exp.type == WPAD_EXP_CLASSIC) ? g2x_classic_map(wd->exp.classic.btns_released) : 0;
-}
+static unsigned int g2x_classic_held() { return g2x_classic_map(g2x_classic_cur); }
+static unsigned int g2x_classic_down() { return g2x_classic_map(g2x_classic_cur & ~g2x_classic_prev); }
+static unsigned int g2x_classic_up() { return g2x_classic_map(g2x_classic_prev & ~g2x_classic_cur); }
 #else
 static void g2x_input_init() {}
 static void g2x_input_update() {}
